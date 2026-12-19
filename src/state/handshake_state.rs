@@ -8,7 +8,6 @@ use alloc::{format, string::String, vec, vec::Vec};
 use core::marker::PhantomData;
 use rand_core::{Rng as Random, CryptoRng};
 use tracing::{debug, trace};
-use zeroize::Zeroize;
 
 use crate::{
     constants::{MAX_MESSAGE_LEN, TAG_LEN}, crypto::{
