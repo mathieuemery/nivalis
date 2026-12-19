@@ -64,11 +64,11 @@ pub struct HandshakeKeys<D: DH> {
 
 impl<D: DH> HandshakeKeys<D> {
     fn clear(&mut self) {
-        self.s.take();
-        self.e.take();
-        self.rs.take();
-        self.re.take();
-        self.psk.take();
+        self.s = None;
+        self.e = None;
+        self.rs = None;
+        self.re = None;
+        self.psk = None;
     }
 }
 
