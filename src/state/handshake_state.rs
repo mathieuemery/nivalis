@@ -8,6 +8,7 @@ use alloc::{format, string::String, vec, vec::Vec};
 use core::marker::PhantomData;
 use rand_core::{Rng as Random, CryptoRng};
 use tracing::{debug, trace};
+use zeroize::Zeroize;
 
 use crate::{
     constants::{MAX_MESSAGE_LEN, TAG_LEN}, crypto::{
@@ -64,11 +65,11 @@ pub struct HandshakeKeys<D: DH> {
 
 impl<D: DH> HandshakeKeys<D> {
     fn clear(&mut self) {
-        self.s.take();
-        self.e.take();
-        self.rs.take();
-        self.re.take();
-        self.psk.take();
+        self.s = None;
+        self.e = None;
+        self.rs = None;
+        self.re = None;
+        self.psk = None;
     }
 }
 
