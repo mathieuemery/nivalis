@@ -1,7 +1,5 @@
 //! Traits implemented by the AEAD algorithms
 
-use core::fmt::Debug;
-
 use aes_gcm::aead::Error;
 
 use crate::constants::{ENCRYPTION_KEY_LEN, NONCE_LEN};
@@ -29,7 +27,7 @@ pub trait Cipher {
     fn init(key: &[u8; ENCRYPTION_KEY_LEN]) -> Self::State;
 }
 
-pub trait InternalCipherState: Clone + Debug {
+pub trait InternalCipherState {
     /// Convert the 64 byte nonce into a 96 byte nonce
     /// See Noise section 12.3 and 12.4
     fn convert_nonce(n: u64) -> Nonce;

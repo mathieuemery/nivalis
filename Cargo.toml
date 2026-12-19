@@ -1,7 +1,6 @@
 [package]
 name = "nivalis"
 description = "A typestate-driven, pure-Rust implementation of the Noise Protocol Framework"
-homepage = "https://github.com/mathieuemery/nivalis"
 documentation = "https://docs.rs/nivalis/"
 repository = "https://github.com/mathieuemery/nivalis"
 authors = ["Mathieu Emery <mathieuemery@proton.me>"]

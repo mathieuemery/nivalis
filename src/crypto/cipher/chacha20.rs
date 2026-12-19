@@ -5,6 +5,7 @@ use aes_gcm::aead::Error;
 use chacha20poly1305::{ChaCha20Poly1305, Tag};
 use hmac::KeyInit;
 use tracing::{debug, warn};
+use zeroize::Zeroizing;
 
 use crate::constants::{ENCRYPTION_KEY_LEN, TAG_LEN};
 use crate::crypto::cipher::{Cipher, InternalCipherState, NONCE_LEN, Nonce};
@@ -14,9 +15,8 @@ use crate::crypto::cipher::{Cipher, InternalCipherState, NONCE_LEN, Nonce};
 /// 
 /// A `None` key is a valid state as the key isn't
 /// always initialized.
-#[derive(Clone, Debug)]
 pub struct ChaChaPolyState {
-    key: Option<[u8; 32]>,
+    key: Zeroizing<Option<[u8; 32]>>,
 }
 
 /// ChaCha20-Poly1305 implementation of the Noise [`Cipher`] trait.
@@ -30,7 +30,7 @@ impl Cipher for ChaChaPoly {
     type State = ChaChaPolyState;
 
     fn init(key: &[u8; ENCRYPTION_KEY_LEN]) -> Self::State {
-        ChaChaPolyState { key: Some(*key) }
+        ChaChaPolyState { key: Zeroizing::new(Some(*key)) }
     }
 }
 
@@ -47,7 +47,7 @@ impl InternalCipherState for ChaChaPolyState {
     }
 
     fn empty() -> Self {
-        Self { key: None }
+        Self { key: Zeroizing::new(None) }
     }
 
     fn has_key(&self) -> bool {
@@ -57,7 +57,7 @@ impl InternalCipherState for ChaChaPolyState {
     fn encrypt(&self, n: u64, ad: &[u8], pt_buf: &[u8], buf: &mut [u8]) -> Result<usize, Error> {
         let mut output_len = pt_buf.len();
         //println!("Encrypting with n = {n} and key = {:?}", self.key);
-        if let Some(key) = &self.key {
+        if let Some(key) = *self.key {
             debug!("Nonce when encrypting: {}", n);
 
             if buf.len() < pt_buf.len() + TAG_LEN {
@@ -65,7 +65,7 @@ impl InternalCipherState for ChaChaPolyState {
                 return Err(Error);
             }
 
-            let cipher = ChaCha20Poly1305::new(key.into());
+            let cipher = ChaCha20Poly1305::new(&key.into());
 
             let nonce = Self::convert_nonce(n);
             buf[..pt_buf.len()].copy_from_slice(pt_buf);
@@ -87,7 +87,7 @@ impl InternalCipherState for ChaChaPolyState {
     }
 
     fn decrypt(&self, n: u64, ad: &[u8], ct_buf: &[u8], buf: &mut [u8]) -> Result<(), Error> {
-        if let Some(key) = &self.key {
+        if let Some(key) = *self.key {
             debug!("Nonce when decrypting: {}", n);
 
             if buf.len() < ct_buf.len() - TAG_LEN {
@@ -95,7 +95,7 @@ impl InternalCipherState for ChaChaPolyState {
                 return Err(Error);
             }
 
-            let cipher = ChaCha20Poly1305::new(key.into());
+            let cipher = ChaCha20Poly1305::new(&key.into());
 
             let nonce = Self::convert_nonce(n);
             let pt_len = ct_buf.len() - TAG_LEN;
@@ -122,15 +122,15 @@ impl InternalCipherState for ChaChaPolyState {
     }
 
     fn rekey(&mut self) -> Result<(), Error> {
-        let mut buf = [0u8; ENCRYPTION_KEY_LEN + TAG_LEN];
+        let mut buf = Zeroizing::new([0u8; ENCRYPTION_KEY_LEN + TAG_LEN]);
 
-        self.encrypt(u64::MAX, &[], &[0u8; 32], &mut buf)?;
+        self.encrypt(u64::MAX, &[], &[0u8; 32], &mut buf[..])?;
 
         let key_bytes: &[u8; ENCRYPTION_KEY_LEN] = buf[..ENCRYPTION_KEY_LEN]
             .try_into()
             .expect("incorrect key length");
 
-        self.key = Some(*key_bytes);
+        self.key = Zeroizing::new(Some(*key_bytes));
 
         Ok(())
     }

@@ -5,6 +5,7 @@ use aes_gcm::{
     aead::{Error, Tag},
 };
 use tracing::{debug, warn};
+use zeroize::Zeroizing;
 
 use crate::constants::{ENCRYPTION_KEY_LEN, TAG_LEN};
 use crate::crypto::cipher::{Cipher, InternalCipherState, NONCE_LEN, Nonce};
@@ -15,9 +16,8 @@ use crate::crypto::cipher::{Cipher, InternalCipherState, NONCE_LEN, Nonce};
 /// 
 /// A `None` key is a valid state as the key isn't
 /// always initialized.
-#[derive(Clone, Debug)]
 pub struct AesGcmState {
-    key: Option<[u8; 32]>,
+    key: Zeroizing<Option<[u8; 32]>>,
 }
 
 /// AES-256-GCM implementation of the Noise [`Cipher`] trait.
@@ -31,7 +31,7 @@ impl Cipher for AesGcm {
     type State = AesGcmState;
 
     fn init(key: &[u8; ENCRYPTION_KEY_LEN]) -> Self::State {
-        AesGcmState { key: Some(*key) }
+        AesGcmState { key: Zeroizing::new(Some(*key)) }
     }
 }
 
@@ -48,7 +48,7 @@ impl InternalCipherState for AesGcmState {
     }
 
     fn empty() -> Self {
-        Self { key: None }
+        Self { key: Zeroizing::new(None) }
     }
 
     fn has_key(&self) -> bool {
@@ -57,7 +57,7 @@ impl InternalCipherState for AesGcmState {
 
     fn encrypt(&self, n: u64, ad: &[u8], pt_buf: &[u8], buf: &mut [u8]) -> Result<usize, Error> {
         let mut output_len = pt_buf.len();
-        if let Some(key) = &self.key {
+        if let Some(key) = *self.key {
             debug!("Nonce when encrypting: {}", n);
 
             if buf.len() < pt_buf.len() + TAG_LEN {
@@ -65,7 +65,7 @@ impl InternalCipherState for AesGcmState {
                 return Err(Error);
             }
 
-            let cipher = Aes256Gcm::new(key.into());
+            let cipher = Aes256Gcm::new(&key.into());
 
             let nonce = Self::convert_nonce(n);
             buf[..pt_buf.len()].copy_from_slice(pt_buf);
@@ -87,7 +87,7 @@ impl InternalCipherState for AesGcmState {
     }
 
     fn decrypt(&self, n: u64, ad: &[u8], ct_buf: &[u8], buf: &mut [u8]) -> Result<(), Error> {
-        if let Some(key) = &self.key {
+        if let Some(key) = *self.key {
             debug!("Nonce when decrypting: {}", n);
 
             if buf.len() < ct_buf.len() - TAG_LEN {
@@ -95,7 +95,7 @@ impl InternalCipherState for AesGcmState {
                 return Err(Error);
             }
 
-            let cipher = Aes256Gcm::new(key.into());
+            let cipher = Aes256Gcm::new(&key.into());
 
             let nonce = Self::convert_nonce(n);
             let pt_len = ct_buf.len() - TAG_LEN;
@@ -123,15 +123,15 @@ impl InternalCipherState for AesGcmState {
     }
 
     fn rekey(&mut self) -> Result<(), Error> {
-        let mut buf = [0u8; ENCRYPTION_KEY_LEN + TAG_LEN];
+        let mut buf = Zeroizing::new([0u8; ENCRYPTION_KEY_LEN + TAG_LEN]);
 
-        self.encrypt(u64::MAX, &[], &[0u8; 32], &mut buf)?;
+        self.encrypt(u64::MAX, &[], &[0u8; 32], &mut buf[..])?;
 
         let key_bytes: &[u8; ENCRYPTION_KEY_LEN] = buf[..ENCRYPTION_KEY_LEN]
             .try_into()
             .expect("incorrect key length");
 
-        self.key = Some(*key_bytes);
+        self.key = Zeroizing::new(Some(*key_bytes));
 
         Ok(())
     }
