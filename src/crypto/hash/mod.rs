@@ -97,10 +97,10 @@ pub trait Hash {
     /// 
     /// Panics under the same conditions as [`hkdf`](Self::hkdf).
     fn hkdf2(chaining_key: &[u8], ikm: &[u8], dh_len: usize) -> (Self::Output, Self::Output) {
-        let mut keys = Self::hkdf(chaining_key, ikm, dh_len, 2);
+        let keys = Zeroizing::new(Self::hkdf(chaining_key, ikm, dh_len, 2));
 
         assert_eq!(keys.len(), 2);
-        (keys.remove(0), keys.remove(0))
+        (keys[0].clone(), keys[1].clone())
     }
 
     /// Wrapper around [`hkdf`](Self::hkdf) that returns exactly two outputs.
@@ -114,9 +114,9 @@ pub trait Hash {
         ikm: &[u8],
         dh_len: usize,
     ) -> (Self::Output, Self::Output, Self::Output) {
-        let mut keys = Self::hkdf(chaining_key, ikm, dh_len, 3);
+        let keys = Zeroizing::new(Self::hkdf(chaining_key, ikm, dh_len, 3));
 
         assert_eq!(keys.len(), 3);
-        (keys.remove(0), keys.remove(0), keys.remove(0))
+        (keys[0].clone(), keys[1].clone(), keys[2].clone())
     }
 }
